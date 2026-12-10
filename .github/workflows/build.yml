@@ -1,0 +1,66 @@
+name: Build OpenWrt LEDE (x86_64)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+    paths:
+      - '.config'
+      - '.github/workflows/build.yml'
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Free disk space
+        uses: jlumbroso/free-disk-space@main
+        with:
+          tool-cache: true
+          android: true
+          dotnet: true
+          haskell: true
+          large-packages: true
+          docker-images: true
+          swap-storage: true
+
+      - name: Clone LEDE source
+        run: git clone --depth 1 https://github.com/coolsnowwolf/lede openwrt
+
+      - name: Update feeds
+        run: |
+          cd openwrt
+          ./scripts/feeds update -a
+          ./scripts/feeds install -a
+
+      - name: Apply config
+        run: |
+          cd openwrt
+          cp $GITHUB_WORKSPACE/.config .config
+          make defconfig
+
+      - name: Download packages
+        run: cd openwrt && make download -j8
+
+      - name: Compile
+        run: |
+          cd openwrt
+          make -j$(nproc) || make -j1 V=s
+
+      - name: Collect artifacts
+        run: |
+          mkdir -p $GITHUB_WORKSPACE/output
+          find openwrt/bin/targets/x86/64 -maxdepth 1 -type f \( \
+            -name '*.img.gz' -o -name '*.tar.gz' -o -name '*.efi' -o -name 'sha256sums' \) \
+            -exec cp {} $GITHUB_WORKSPACE/output/ \;
+          ls -la $GITHUB_WORKSPACE/output
+
+      - name: Upload firmware
+        uses: actions/upload-artifact@v4
+        with:
+          name: openwrt-x86-64
+          path: output/*
+          if-no-files-found: error
