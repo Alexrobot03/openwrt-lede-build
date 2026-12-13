@@ -17,7 +17,7 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Free disk space
-        uses: jlumbroso/free-disk-space@main
+        uses: jlumbroso/free-disk-space@cf1e78c50ca91e757bab3edc229027eebfc07871 # pinned 2026-12-13
         with:
           tool-cache: true
           android: true
@@ -27,8 +27,12 @@ jobs:
           docker-images: true
           swap-storage: true
 
-      - name: Clone LEDE source
-        run: git clone --depth 1 https://github.com/coolsnowwolf/lede openwrt
+      - name: Clone LEDE source (pinned commit)
+        run: |
+          git clone --depth 1 https://github.com/coolsnowwolf/lede openwrt
+          cd openwrt
+          git fetch --depth 1 origin 4c99a1b508c75ce41237f5826bc4a7f43b583b07
+          git checkout FETCH_HEAD
 
       - name: Update feeds
         run: |
